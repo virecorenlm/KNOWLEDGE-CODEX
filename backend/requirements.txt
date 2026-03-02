@@ -1,0 +1,22 @@
+# Web framework
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+
+# Async HTTP (Ollama client)
+httpx==0.27.2
+
+# Vector store
+qdrant-client==1.11.3
+
+# Database
+asyncpg==0.29.0
+
+# Config
+pyyaml==6.0.2
+python-dotenv==1.0.1
+
+# Validation
+pydantic==2.9.2
+
+# Utilities
+python-multipart==0.0.12

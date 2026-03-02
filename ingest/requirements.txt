@@ -1,0 +1,13 @@
+# HTTP client — calls backend API
+httpx==0.27.2
+
+# Filesystem watching
+watchdog==4.0.1
+
+# File parsers
+pypdf==6.7.0
+python-docx==1.2.0
+
+# Config
+pyyaml==6.0.2
+python-dotenv==1.0.1

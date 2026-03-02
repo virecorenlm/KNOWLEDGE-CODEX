@@ -1,0 +1,5 @@
+# HTTP client — talks to backend API
+httpx==0.27.2
+
+# No MCP SDK needed — we implement the protocol directly over stdio
+# This keeps the dependency footprint minimal and gives us full control

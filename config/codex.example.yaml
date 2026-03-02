@@ -1,0 +1,101 @@
+# ═══════════════════════════════════════════════════════════════════
+#  Knowledge-Codex — Main Configuration
+#  Copy this to codex.yaml and edit to your preferences
+# ═══════════════════════════════════════════════════════════════════
+
+# ─────────────────────────────────────────────
+# Identity
+# ─────────────────────────────────────────────
+identity:
+  name: "Codex"                          # name of this instance
+  user: "Orion"                          # your name — used in surface messages
+
+# ─────────────────────────────────────────────
+# Ingest
+# ─────────────────────────────────────────────
+ingest:
+  watch_folder: "/app/input_data"        # drop files here
+  watch_mode: true                       # true = continuous watch, false = run once
+  supported_types: [pdf, txt, md, docx, jsonl]
+  chunk_size: 512                        # token chunk size for embeddings
+  chunk_overlap: 64
+
+# ─────────────────────────────────────────────
+# LLM — Ollama
+# ─────────────────────────────────────────────
+ollama:
+  url: "http://ollama:11434"
+  models:
+    default: "mistral"                   # general use
+    structuring: "mistral"               # AI structuring of notes
+    embedding: "nomic-embed-text"        # embedding model
+  timeout: 120
+
+# ─────────────────────────────────────────────
+# Vector Store — Qdrant
+# ─────────────────────────────────────────────
+qdrant:
+  host: "qdrant"
+  port: 6333
+  collections:
+    memory: "codex_memory"               # main memory collection
+    graph: "codex_graph"                 # connection graph
+
+# ─────────────────────────────────────────────
+# Relational Store — PostgreSQL
+# ─────────────────────────────────────────────
+postgres:
+  host: "postgres"
+  port: 5432
+  db: "codex"
+  user: "codex"
+  # password comes from .env → POSTGRES_PASSWORD
+
+# ─────────────────────────────────────────────
+# Semantic Surface Engine
+# Surfaces connections between past and present thoughts
+# ─────────────────────────────────────────────
+surface:
+  enabled: true
+  similarity_threshold: 0.78             # 0.0-1.0, higher = more strict
+  max_results: 5                         # max connections to surface per query
+  time_weight: 0.2                       # how much recency affects ranking
+  lookback_days: 90                      # how far back to search
+
+# ─────────────────────────────────────────────
+# Voice (optional — requires voice profile)
+# ─────────────────────────────────────────────
+voice:
+  enabled: false
+  whisper:
+    model: "base.en"                     # tiny, base, small, medium, large
+    language: "en"
+  piper:
+    voice: "en_US-lessac-medium"         # piper voice model
+  wake_word: "hey codex"                 # OpenWakeWord trigger phrase
+
+# ─────────────────────────────────────────────
+# MCP Server (optional — requires mcp profile)
+# ─────────────────────────────────────────────
+mcp:
+  enabled: false
+  port: 8200
+  allowed_operations:
+    - read_memory
+    - write_memory
+    - query_semantic
+    - surface_connections
+    - list_collections
+
+# ─────────────────────────────────────────────
+# Frontend
+# ─────────────────────────────────────────────
+frontend:
+  default_view: "graph"                  # graph, chat, memory, timeline
+  theme: "dark"
+
+# ─────────────────────────────────────────────
+# Logging
+# ─────────────────────────────────────────────
+logging:
+  level: "INFO"                          # DEBUG, INFO, WARNING, ERROR

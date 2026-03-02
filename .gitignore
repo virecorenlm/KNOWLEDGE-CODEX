@@ -1,0 +1,26 @@
+# Environment
+.env
+config/codex.yaml
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Node
+node_modules/
+dist/
+.next/
+
+# Docker volumes (local data — never commit)
+input_data/
+vault/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

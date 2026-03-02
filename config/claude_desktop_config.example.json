@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "knowledge-codex": {
+      "command": "python",
+      "args": ["-m", "mcp.main"],
+      "cwd": "/CHANGE/THIS/TO/YOUR/PATH/Knowledge-Codex",
+      "env": {
+        "BACKEND_URL": "http://localhost:8100",
+        "LOG_LEVEL": "INFO",
+        "LOG_FILE": "/tmp/codex-mcp.log"
+      }
+    }
+  }
+}

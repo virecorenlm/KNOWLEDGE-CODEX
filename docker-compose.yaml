@@ -1,0 +1,276 @@
+# ═══════════════════════════════════════════════════════════════════
+#  Knowledge-Codex — docker-compose.yaml
+#  A self-hosted, AI-augmented personal intelligence layer
+# ═══════════════════════════════════════════════════════════════════
+#
+#  QUICKSTART:
+#    cp config/codex.example.yaml config/codex.yaml
+#    docker-compose up
+#
+#  FULL STACK (with voice + MCP):
+#    docker-compose --profile voice --profile mcp up
+#
+# ═══════════════════════════════════════════════════════════════════
+
+services:
+
+  # ─────────────────────────────────────────────
+  # CORE BACKEND — FastAPI
+  # The central nervous system. REST + WebSocket API.
+  # Talks to Qdrant, Postgres, and Ollama.
+  # http://localhost:8100
+  # ─────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: codex-backend
+    ports:
+      - "8100:8100"
+    volumes:
+      - ./backend:/app
+      - ./config:/app/config
+      - input_data:/app/input_data         # shared with ingest
+    environment:
+      - QDRANT_HOST=qdrant
+      - QDRANT_PORT=6333
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_DB=codex
+      - POSTGRES_USER=codex
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-codexsecret}
+      - OLLAMA_URL=http://ollama:11434
+      - PYTHONUNBUFFERED=1
+    depends_on:
+      qdrant:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - codex-net
+
+  # ─────────────────────────────────────────────
+  # FRONTEND — React + Vite
+  # The face. Dark, clean interface.
+  # Graph view, chat, memory explorer, timeline.
+  # http://localhost:3000
+  # ─────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: codex-frontend
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend/src:/app/src
+    environment:
+      - VITE_API_URL=http://localhost:8100
+      - VITE_WS_URL=ws://localhost:8100
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - codex-net
+
+  # ─────────────────────────────────────────────
+  # INGEST ENGINE
+  # Watches input_data/, parses files, feeds
+  # vectors into Qdrant and metadata into Postgres.
+  # Supported: TXT, PDF, DOCX, MD, JSONL, terminal logs
+  # ─────────────────────────────────────────────
+  ingest:
+    build:
+      context: ./ingest
+      dockerfile: Dockerfile
+    container_name: codex-ingest
+    volumes:
+      - input_data:/app/input_data          # drop files here to ingest
+      - ./ingest:/app
+      - ./config:/app/config
+    environment:
+      - BACKEND_URL=http://backend:8100
+      - WATCH_FOLDER=/app/input_data
+      - WATCH_MODE=true                     # set false to run once and exit
+      - LOG_LEVEL=INFO
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - codex-net
+
+  # ─────────────────────────────────────────────
+  # VECTOR STORE — Qdrant
+  # Stores embeddings for semantic search.
+  # Web UI: http://localhost:6333/dashboard
+  # ─────────────────────────────────────────────
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: codex-qdrant
+    ports:
+      - "6333:6333"
+      - "6334:6334"                         # gRPC
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:6333/healthz || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - codex-net
+
+  # ─────────────────────────────────────────────
+  # RELATIONAL STORE — PostgreSQL
+  # Stores metadata, timelines, connections,
+  # thought threads, ingestion history.
+  # ─────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: codex-postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./memory/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+    environment:
+      - POSTGRES_DB=codex
+      - POSTGRES_USER=codex
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-codexsecret}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U codex"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - codex-net
+
+  # ─────────────────────────────────────────────
+  # LOCAL LLM — Ollama
+  # Runs your models locally. No cloud.
+  # Pull models: docker exec codex-ollama ollama pull mistral
+  # http://localhost:11434
+  # ─────────────────────────────────────────────
+  ollama:
+    image: ollama/ollama:latest
+    container_name: codex-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    # Uncomment for GPU support (NVIDIA):
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+    restart: unless-stopped
+    networks:
+      - codex-net
+
+  # ─────────────────────────────────────────────
+  # MCP SERVER — Model Context Protocol
+  # Gives Vire live read/write access to the Codex.
+  # Connects to backend API + Qdrant directly.
+  # Profile: mcp
+  # ─────────────────────────────────────────────
+  mcp:
+    build:
+      context: ./mcp
+      dockerfile: Dockerfile
+    container_name: codex-mcp
+    profiles: ["mcp"]
+    ports:
+      - "8200:8200"
+    volumes:
+      - ./mcp:/app
+      - ./config:/app/config
+    environment:
+      - BACKEND_URL=http://backend:8100
+      - QDRANT_HOST=qdrant
+      - QDRANT_PORT=6333
+    depends_on:
+      - backend
+      - qdrant
+    restart: unless-stopped
+    networks:
+      - codex-net
+
+  # ─────────────────────────────────────────────
+  # VOICE IN — Whisper (speech-to-text)
+  # Listens for audio input, transcribes to text,
+  # sends to backend for processing.
+  # Profile: voice
+  # ─────────────────────────────────────────────
+  whisper:
+    build:
+      context: ./voice/whisper
+      dockerfile: Dockerfile
+    container_name: codex-whisper
+    profiles: ["voice"]
+    volumes:
+      - ./voice/whisper:/app
+      - ./config:/app/config
+    environment:
+      - BACKEND_URL=http://backend:8100
+      - WHISPER_MODEL=base.en               # tiny, base, small, medium, large
+    devices:
+      - /dev/snd:/dev/snd                   # audio device passthrough
+    restart: unless-stopped
+    networks:
+      - codex-net
+
+  # ─────────────────────────────────────────────
+  # VOICE OUT — Piper (text-to-speech)
+  # Receives text from backend, synthesizes speech,
+  # plays audio. Fast, local, no cloud.
+  # Profile: voice
+  # ─────────────────────────────────────────────
+  piper:
+    build:
+      context: ./voice/piper
+      dockerfile: Dockerfile
+    container_name: codex-piper
+    profiles: ["voice"]
+    volumes:
+      - ./voice/piper:/app
+      - ./config:/app/config
+      - piper_voices:/app/voices
+    environment:
+      - BACKEND_URL=http://backend:8100
+      - PIPER_VOICE=en_US-lessac-medium      # voice model to use
+    devices:
+      - /dev/snd:/dev/snd
+    restart: unless-stopped
+    networks:
+      - codex-net
+
+# ═══════════════════════════════════════════════════════════════════
+#  VOLUMES
+# ═══════════════════════════════════════════════════════════════════
+volumes:
+  qdrant_data:
+    driver: local
+  postgres_data:
+    driver: local
+  ollama_models:
+    driver: local
+  piper_voices:
+    driver: local
+  input_data:
+    driver: local
+
+# ═══════════════════════════════════════════════════════════════════
+#  NETWORKS
+# ═══════════════════════════════════════════════════════════════════
+networks:
+  codex-net:
+    driver: bridge
