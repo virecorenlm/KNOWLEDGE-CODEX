@@ -137,7 +137,7 @@ The engine doesn't just search keywords. It:
 
 ```bash
 # Clone
-git clone https://github.com/YOUR_USERNAME/Knowledge-Codex.git
+git clone https://github.com/virecorenlm/Knowledge-Codex.git
 cd Knowledge-Codex
 
 # Configure
