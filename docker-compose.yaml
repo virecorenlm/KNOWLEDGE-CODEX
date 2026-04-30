@@ -38,7 +38,7 @@ services:
       - POSTGRES_PORT=5432
       - POSTGRES_DB=codex
       - POSTGRES_USER=codex
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-codexsecret}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-change_me}
       - OLLAMA_URL=http://ollama:11434
       - PYTHONUNBUFFERED=1
     depends_on:
@@ -141,7 +141,7 @@ services:
     environment:
       - POSTGRES_DB=codex
       - POSTGRES_USER=codex
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-codexsecret}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-change_me}
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U codex"]
       interval: 10s
