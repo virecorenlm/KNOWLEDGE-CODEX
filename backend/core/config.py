@@ -69,7 +69,7 @@ class CodexConfig:
 
     @property
     def postgres_password(self) -> str:
-        return os.getenv("POSTGRES_PASSWORD") or "codexsecret"
+        return os.getenv("POSTGRES_PASSWORD") or "change_me"
 
     @property
     def postgres_dsn(self) -> str:
